@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SecureVault - Password Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Lato:wght@300;400;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep:    #0a0a0f;
+      --bg-mid:     #111118;
+      --bg-card:    #1a1a26;
+      --bg-input:   #13131e;
+      --gold:       #c9a84c;
+      --gold-light: #e8c96d;
+      --gold-dim:   #7a6330;
+      --red:        #e53e3e;
+      --green:      #38a169;
+      --text-hi:    #f0ece0;
+      --text-mid:   #a09880;
+      --text-lo:    #554f3f;
+      --border:     rgba(201,168,76,0.18);
+      --shadow:     0 8px 40px rgba(0,0,0,0.7);
+      --radius:     14px;
+    }
+
+    body {
+      font-family: 'Lato', sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-hi);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── GRAIN OVERLAY ─────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 9999;
+      opacity: 0.4;
+    }
+
+    /* ── SCREENS ───────────────────────────────────── */
+    .screen {
+      display: none;
+      min-height: 100vh;
+      animation: fadeIn 0.5s ease;
+    }
+    .screen.active { display: flex; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ────────────────────────────────────────────────
+       AUTH SCREEN
+    ──────────────────────────────────────────────── */
+    #screen-auth {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, #1e1608 0%, var(--bg-deep) 70%);
+      padding: 2rem;
+    }
+
+    .auth-logo {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 0.12em;
+      margin-bottom: 0.3rem;
+      text-shadow: 0 0 40px rgba(201,168,76,0.4);
+    }
+    .auth-tagline {
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      margin-bottom: 3rem;
+    }
+
+    .auth-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 2.8rem;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: var(--shadow), 0 0 0 1px rgba(201,168,76,0.06) inset;
+    }
+
+    .auth-card h2 {
+      font-family: 'Cinzel', serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-hi);
+      margin-bottom: 1.8rem;
+      text-align: center;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 0;
+      background: var(--bg-input);
+      border-radius: 8px;
+      padding: 4px;
+      margin-bottom: 1.8rem;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 0.55rem;
+      border: none;
+      background: transparent;
+      color: var(--text-mid);
+      font-family: 'Lato', sans-serif;
+      font-size: 0.88rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.25s;
+    }
+    .tab-btn.active {
+      background: var(--gold);
+      color: #0a0a0f;
+      font-weight: 700;
+    }
+
+    .form-group { margin-bottom: 1.2rem; }
+    .form-label {
+      display: block;
+      font-size: 0.75rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-mid);
+      margin-bottom: 0.5rem;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: var(--text-hi);
+      font-family: 'Lato', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-input:focus { border-color: var(--gold); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 0.85rem;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+      border: none;
+      border-radius: 8px;
+      color: #0a0a0f;
+      font-family: 'Cinzel', serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 1.4rem 0;
+      color: var(--text-lo);
+      font-size: 0.8rem;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .btn-google {
+      width: 100%;
+      padding: 0.8rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-hi);
+      font-family: 'Lato', sans-serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .btn-google:hover {
+      border-color: var(--gold-dim);
+      background: rgba(201,168,76,0.06);
+    }
+    .btn-google svg { width: 18px; height: 18px; }
+
+    .auth-error {
+      background: rgba(229,62,62,0.12);
+      border: 1px solid rgba(229,62,62,0.3);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      font-size: 0.83rem;
+      color: #fc8181;
+      margin-top: 1rem;
+      display: none;
+    }
+
+    /* ────────────────────────────────────────────────
+       PIN SCREEN (Netflix-style)
+    ──────────────────────────────────────────────── */
+    #screen-pin {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-deep);
+      background-image:
+        radial-gradient(ellipse 60% 40% at 20% 80%, rgba(201,168,76,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 60% at 80% 20%, rgba(100,80,20,0.08) 0%, transparent 60%);
+    }
+
+    .pin-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    .pin-lock-icon {
+      width: 64px;
+      height: 64px;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 0 40px rgba(201,168,76,0.3);
+    }
+
+    .pin-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      font-weight: 900;
+      color: var(--text-hi);
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+    .pin-subtitle {
+      font-size: 0.85rem;
+      color: var(--text-mid);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 2.5rem;
+    }
+
+    /* PIN dots */
+    .pin-dots {
+      display: flex;
+      gap: 1.2rem;
+      margin-bottom: 2.5rem;
+    }
+    .pin-dot {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--gold-dim);
+      background: transparent;
+      transition: all 0.2s;
+    }
+    .pin-dot.filled {
+      background: var(--gold);
+      border-color: var(--gold);
+      box-shadow: 0 0 12px rgba(201,168,76,0.5);
+    }
+    .pin-dot.error {
+      border-color: var(--red);
+      background: var(--red);
+      animation: shake 0.35s ease;
+    }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    /* PIN keypad */
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      width: 280px;
+    }
+    .pin-key {
+      height: 70px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-card);
+      color: var(--text-hi);
+      font-family: 'Cinzel', serif;
+      font-size: 1.4rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .pin-key:hover {
+      background: rgba(201,168,76,0.12);
+      border-color: var(--gold-dim);
+    }
+    .pin-key:active {
+      transform: scale(0.94);
+      background: rgba(201,168,76,0.2);
+    }
+    .pin-key.zero { grid-column: 2; }
+    .pin-key.delete {
+      font-size: 1rem;
+      color: var(--text-mid);
+      font-family: 'Lato', sans-serif;
+      letter-spacing: 0;
+    }
+    .pin-key.delete:last-child { grid-column: 3; }
+
+    .pin-error-text {
+      margin-top: 1.5rem;
+      font-size: 0.82rem;
+      color: #fc8181;
+      letter-spacing: 0.08em;
+      height: 1.2em;
+    }
+
+    /* ────────────────────────────────────────────────
+       VAULT / DASHBOARD SCREEN
+    ──────────────────────────────────────────────── */
+    #screen-vault {
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* NAV */
+    .vault-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      background: rgba(10,10,15,0.8);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .nav-logo {
+      font-family: 'Cinzel', serif;
+      font-size: 1.3rem;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 0.1em;
+    }
+    .nav-user {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      font-size: 0.85rem;
+      color: var(--text-mid);
+    }
+    .nav-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dim) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cinzel', serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #0a0a0f;
+    }
+    .btn-logout {
+      padding: 0.4rem 0.9rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-mid);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Lato', sans-serif;
+    }
+    .btn-logout:hover { border-color: var(--red); color: #fc8181; }
+
+    /* VAULT CONTENT */
+    .vault-content {
+      flex: 1;
+      padding: 2rem;
+      max-width: 900px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .vault-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .vault-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 600;
+      color: var(--text-hi);
+    }
+    .vault-count {
+      font-size: 0.8rem;
+      color: var(--text-mid);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 0.3rem;
+    }
+
+    .btn-add {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.7rem 1.3rem;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+      border: none;
+      border-radius: 8px;
+      color: #0a0a0f;
+      font-family: 'Cinzel', serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-add:hover { opacity: 0.88; transform: translateY(-1px); }
+
+    /* SEARCH */
+    .search-bar {
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+    .search-bar svg {
+      position: absolute;
+      left: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-lo);
+    }
+    .search-input {
+      width: 100%;
+      padding: 0.75rem 1rem 0.75rem 2.8rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-hi);
+      font-family: 'Lato', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-input:focus { border-color: var(--gold); }
+    .search-input::placeholder { color: var(--text-lo); }
+
+    /* PASSWORD CARDS GRID */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.2rem;
+    }
+
+    .pw-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+      animation: cardIn 0.4s ease both;
+    }
+    .pw-card:hover {
+      border-color: var(--gold-dim);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(201,168,76,0.08) inset;
+    }
+    .pw-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: linear-gradient(180deg, var(--gold) 0%, var(--gold-dim) 100%);
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-service {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--gold-light);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-field { margin-bottom: 0.8rem; }
+    .card-field-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-lo);
+      margin-bottom: 0.25rem;
+    }
+    .card-field-value {
+      font-size: 0.9rem;
+      color: var(--text-mid);
+      word-break: break-all;
+    }
+
+    .pw-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .pw-masked {
+      font-size: 0.9rem;
+      color: var(--text-mid);
+      letter-spacing: 0.15em;
+      flex: 1;
+    }
+    .pw-visible {
+      font-size: 0.88rem;
+      color: var(--text-hi);
+      word-break: break-all;
+      flex: 1;
+      font-family: 'Lato', sans-serif;
+    }
+
+    .btn-eye {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-lo);
+      padding: 0.25rem;
+      display: flex;
+      align-items: center;
+      transition: color 0.2s;
+    }
+    .btn-eye:hover { color: var(--gold); }
+
+    .btn-copy {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--text-lo);
+      padding: 0.2rem 0.4rem;
+      font-size: 0.7rem;
+      font-family: 'Lato', sans-serif;
+      transition: all 0.2s;
+    }
+    .btn-copy:hover { border-color: var(--gold-dim); color: var(--gold); }
+    .btn-copy.copied { border-color: var(--green); color: var(--green); }
+
+    .card-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .btn-delete {
+      flex: 1;
+      padding: 0.5rem;
+      background: transparent;
+      border: 1px solid rgba(229,62,62,0.2);
+      border-radius: 6px;
+      color: rgba(229,62,62,0.6);
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-family: 'Lato', sans-serif;
+      transition: all 0.2s;
+    }
+    .btn-delete:hover {
+      background: rgba(229,62,62,0.08);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 4rem 2rem;
+    }
+    .empty-icon {
+      width: 64px; height: 64px;
+      margin: 0 auto 1.2rem;
+      opacity: 0.25;
+    }
+    .empty-title {
+      font-family: 'Cinzel', serif;
+      font-size: 1.1rem;
+      color: var(--text-mid);
+      margin-bottom: 0.5rem;
+    }
+    .empty-sub {
+      font-size: 0.85rem;
+      color: var(--text-lo);
+    }
+
+    /* ── MODAL ────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem 2.2rem;
+      width: 100%;
+      max-width: 460px;
+      animation: modalIn 0.3s ease;
+      box-shadow: var(--shadow);
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-title {
+      font-family: 'Cinzel', serif;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--gold);
+      margin-bottom: 1.5rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.8rem;
+      margin-top: 1.5rem;
+    }
+    .btn-cancel {
+      flex: 1;
+      padding: 0.75rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-mid);
+      font-family: 'Lato', sans-serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-cancel:hover { border-color: var(--text-mid); }
+    .btn-save {
+      flex: 1;
+      padding: 0.75rem;
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+      border: none;
+      border-radius: 8px;
+      color: #0a0a0f;
+      font-family: 'Cinzel', serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-save:hover { opacity: 0.88; }
+
+    .input-with-eye {
+      position: relative;
+    }
+    .input-with-eye .form-input { padding-right: 3rem; }
+    .input-with-eye .eye-btn {
+      position: absolute;
+      right: 0.8rem; top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-lo);
+      display: flex;
+      align-items: center;
+      transition: color 0.2s;
+    }
+    .input-with-eye .eye-btn:hover { color: var(--gold); }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 0.65rem 1.5rem;
+      font-size: 0.85rem;
+      color: var(--text-hi);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 999;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── RESPONSIVE ─────────────────────────────── */
+    @media (max-width: 600px) {
+      .vault-nav { padding: 0.8rem 1rem; }
+      .vault-content { padding: 1rem; }
+      .auth-card { padding: 1.8rem 1.4rem; }
+      .pin-keypad { width: 240px; gap: 0.7rem; }
+      .pin-key { height: 58px; font-size: 1.2rem; }
+    }
+
+    /* Loading spinner */
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid rgba(201,168,76,0.2);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════
+       SCREEN 1: AUTH (Login / Register)
+  ══════════════════════════════════════════════ -->
+  <div id="screen-auth" class="screen active">
+    <div class="auth-logo">SECUREVAULT</div>
+    <p class="auth-tagline">Your fortress of secrets</p>
+
+    <div class="auth-card">
+      <div class="tab-row">
+        <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Sign In</button>
+        <button class="tab-btn" id="tab-register" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="form-login">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-input" id="login-email" type="email" placeholder="vault@example.com"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-with-eye">
+            <input class="form-input" id="login-password" type="password" placeholder="••••••••"/>
+            <button class="eye-btn" onclick="toggleInputEye('login-password', this)">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="loginWithEmail()">
+          <span id="login-btn-text">Enter the Vault</span>
+        </button>
+
+        <div class="divider">or</div>
+        <button class="btn-google" onclick="loginWithGoogle()">
+          <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.9 2.1 30.3 0 24 0 14.6 0 6.6 5.5 2.9 13.6l7.9 6.1C12.5 13.2 17.8 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.5 24.5c0-1.7-.2-3.3-.5-4.8H24v9.1h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.3z"/>
+            <path fill="#FBBC05" d="M10.8 28.3A14.6 14.6 0 0 1 9.5 24c0-1.5.3-3 .8-4.3l-7.9-6.1A23.9 23.9 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l8.3-6.5z"/>
+            <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.2 1.5-5 2.3-8.4 2.3-6.2 0-11.5-3.7-13.2-9.4l-8.3 6.5C6.6 42.5 14.6 48 24 48z"/>
+          </svg>
+          Continue with Google
+        </button>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="form-register" style="display:none;">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-input" id="reg-email" type="email" placeholder="vault@example.com"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-with-eye">
+            <input class="form-input" id="reg-password" type="password" placeholder="Min 6 characters"/>
+            <button class="eye-btn" onclick="toggleInputEye('reg-password', this)">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm Password</label>
+          <input class="form-input" id="reg-confirm" type="password" placeholder="Repeat password"/>
+        </div>
+        <button class="btn-primary" onclick="registerWithEmail()">
+          <span id="register-btn-text">Create Vault</span>
+        </button>
+        <div class="divider">or</div>
+        <button class="btn-google" onclick="loginWithGoogle()">
+          <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.9 2.1 30.3 0 24 0 14.6 0 6.6 5.5 2.9 13.6l7.9 6.1C12.5 13.2 17.8 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.5 24.5c0-1.7-.2-3.3-.5-4.8H24v9.1h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.3z"/>
+            <path fill="#FBBC05" d="M10.8 28.3A14.6 14.6 0 0 1 9.5 24c0-1.5.3-3 .8-4.3l-7.9-6.1A23.9 23.9 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l8.3-6.5z"/>
+            <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.2 1.5-5 2.3-8.4 2.3-6.2 0-11.5-3.7-13.2-9.4l-8.3 6.5C6.6 42.5 14.6 48 24 48z"/>
+          </svg>
+          Continue with Google
+        </button>
+      </div>
+
+      <div class="auth-error" id="auth-error"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       SCREEN 2: PIN (Netflix-style, 4-digit 1702)
+  ══════════════════════════════════════════════ -->
+  <div id="screen-pin" class="screen">
+    <div class="pin-container">
+      <div class="pin-lock-icon">
+        <svg width="30" height="30" fill="none" stroke="#0a0a0f" stroke-width="2.5" viewBox="0 0 24 24">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <div class="pin-title">Enter PIN</div>
+      <div class="pin-subtitle">Secure access required</div>
+
+      <div class="pin-dots">
+        <div class="pin-dot" id="dot-0"></div>
+        <div class="pin-dot" id="dot-1"></div>
+        <div class="pin-dot" id="dot-2"></div>
+        <div class="pin-dot" id="dot-3"></div>
+      </div>
+
+      <div class="pin-keypad">
+        <button class="pin-key" onclick="pinKey('1')">1</button>
+        <button class="pin-key" onclick="pinKey('2')">2</button>
+        <button class="pin-key" onclick="pinKey('3')">3</button>
+        <button class="pin-key" onclick="pinKey('4')">4</button>
+        <button class="pin-key" onclick="pinKey('5')">5</button>
+        <button class="pin-key" onclick="pinKey('6')">6</button>
+        <button class="pin-key" onclick="pinKey('7')">7</button>
+        <button class="pin-key" onclick="pinKey('8')">8</button>
+        <button class="pin-key" onclick="pinKey('9')">9</button>
+        <button class="pin-key zero" onclick="pinKey('0')">0</button>
+        <button class="pin-key delete" onclick="pinBackspace()">DEL</button>
+      </div>
+      <div class="pin-error-text" id="pin-error"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       SCREEN 3: VAULT DASHBOARD
+  ══════════════════════════════════════════════ -->
+  <div id="screen-vault" class="screen">
+    <nav class="vault-nav">
+      <div class="nav-logo">SECUREVAULT</div>
+      <div class="nav-user">
+        <div class="nav-avatar" id="nav-initials">U</div>
+        <span id="nav-email-display" style="display:none;"></span>
+        <button class="btn-logout" onclick="logout()">Sign Out</button>
+      </div>
+    </nav>
+
+    <div class="vault-content">
+      <div class="vault-header">
+        <div>
+          <div class="vault-title">Password Vault</div>
+          <div class="vault-count" id="vault-count">0 stored credentials</div>
+        </div>
+        <button class="btn-add" onclick="openAddModal()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          Add Credential
+        </button>
+      </div>
+
+      <div class="search-bar">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input class="search-input" id="search-input" type="text" placeholder="Search service, username..." oninput="filterCards()"/>
+      </div>
+
+      <div class="cards-grid" id="cards-grid">
+        <div class="empty-state">
+          <svg class="empty-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <div class="empty-title">No credentials stored</div>
+          <div class="empty-sub">Click "Add Credential" to get started</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       ADD CREDENTIAL MODAL
+  ══════════════════════════════════════════════ -->
+  <div class="modal-overlay" id="add-modal" onclick="closeModalOnOverlay(event)">
+    <div class="modal">
+      <div class="modal-title">+ New Credential</div>
+
+      <div class="form-group">
+        <label class="form-label">Service / Site Name</label>
+        <input class="form-input" id="new-service" type="text" placeholder="e.g. Gmail, Netflix, Bank"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Username / Email</label>
+        <input class="form-input" id="new-username" type="text" placeholder="your@email.com or username"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="input-with-eye">
+          <input class="form-input" id="new-password" type="password" placeholder="Enter password"/>
+          <button class="eye-btn" onclick="toggleInputEye('new-password', this)">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes (optional)</label>
+        <input class="form-input" id="new-notes" type="text" placeholder="Any extra info..."/>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeAddModal()">Cancel</button>
+        <button class="btn-save" onclick="saveCredential()">Save to Vault</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ══════════════════════════════════════════════
+       FIREBASE SDK + APP LOGIC
+  ══════════════════════════════════════════════ -->
+  <script type="module">
+    // ── Import Firebase SDK ───────────────────────
+    import { initializeApp }                     from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword,
+             createUserWithEmailAndPassword,
+             signInWithPopup, GoogleAuthProvider,
+             signOut, onAuthStateChanged }        from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+    import { getFirestore, collection, addDoc,
+             getDocs, deleteDoc, doc, query,
+             orderBy }                            from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+    // ── Load config from separate file ───────────
+    import firebaseConfig from './config.js';
+
+    // ── Init Firebase ─────────────────────────────
+    const app      = initializeApp(firebaseConfig);
+    const auth     = getAuth(app);
+    const db       = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    // ── PIN Config ────────────────────────────────
+    const CORRECT_PIN = '1702';
+    let pinBuffer     = '';
+    let currentUser   = null;
+    let allCredentials = [];
+
+    // ── Screen routing ────────────────────────────
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    // ── Auth state observer ───────────────────────
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        currentUser = user;
+        // Show PIN screen after login
+        showScreen('screen-pin');
+        resetPin();
+      } else {
+        currentUser = null;
+        showScreen('screen-auth');
+      }
+    });
+
+    // ── Auth Tab switching (global) ───────────────
+    window.switchTab = (tab) => {
+      document.getElementById('form-login').style.display    = tab === 'login'    ? 'block' : 'none';
+      document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
+      document.getElementById('tab-login').classList.toggle('active',    tab === 'login');
+      document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+      document.getElementById('auth-error').style.display = 'none';
+    };
+
+    function showAuthError(msg) {
+      const el = document.getElementById('auth-error');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    // ── Email/Password Login ──────────────────────
+    window.loginWithEmail = async () => {
+      const email = document.getElementById('login-email').value.trim();
+      const pw    = document.getElementById('login-password').value;
+      const btn   = document.getElementById('login-btn-text');
+      if (!email || !pw) { showAuthError('Please fill in all fields.'); return; }
+      btn.innerHTML = '<span class="spinner"></span>';
+      try {
+        await signInWithEmailAndPassword(auth, email, pw);
+      } catch(e) {
+        btn.textContent = 'Enter the Vault';
+        showAuthError(friendlyError(e.code));
+      }
+    };
+
+    // ── Register ──────────────────────────────────
+    window.registerWithEmail = async () => {
+      const email = document.getElementById('reg-email').value.trim();
+      const pw    = document.getElementById('reg-password').value;
+      const conf  = document.getElementById('reg-confirm').value;
+      const btn   = document.getElementById('register-btn-text');
+      if (!email || !pw) { showAuthError('Please fill all fields.'); return; }
+      if (pw !== conf) { showAuthError('Passwords do not match.'); return; }
+      if (pw.length < 6) { showAuthError('Password must be at least 6 characters.'); return; }
+      btn.innerHTML = '<span class="spinner"></span>';
+      try {
+        await createUserWithEmailAndPassword(auth, email, pw);
+      } catch(e) {
+        btn.textContent = 'Create Vault';
+        showAuthError(friendlyError(e.code));
+      }
+    };
+
+    // ── Google Login ──────────────────────────────
+    window.loginWithGoogle = async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch(e) {
+        showAuthError(friendlyError(e.code));
+      }
+    };
+
+    // ── Logout ────────────────────────────────────
+    window.logout = async () => {
+      allCredentials = [];
+      await signOut(auth);
+      showScreen('screen-auth');
+    };
+
+    // ── PIN Logic ─────────────────────────────────
+    function resetPin() {
+      pinBuffer = '';
+      updateDots();
+      document.getElementById('pin-error').textContent = '';
+    }
+
+    function updateDots() {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('dot-' + i);
+        dot.classList.toggle('filled', i < pinBuffer.length);
+        dot.classList.remove('error');
+      }
+    }
+
+    window.pinKey = (digit) => {
+      if (pinBuffer.length >= 4) return;
+      pinBuffer += digit;
+      updateDots();
+      if (pinBuffer.length === 4) {
+        setTimeout(() => checkPin(), 120);
+      }
+    };
+
+    window.pinBackspace = () => {
+      pinBuffer = pinBuffer.slice(0, -1);
+      updateDots();
+      document.getElementById('pin-error').textContent = '';
+    };
+
+    function checkPin() {
+      if (pinBuffer === CORRECT_PIN) {
+        // Correct PIN - go to vault
+        loadAndShowVault();
+      } else {
+        // Wrong PIN
+        for (let i = 0; i < 4; i++) {
+          document.getElementById('dot-' + i).classList.add('error');
+        }
+        document.getElementById('pin-error').textContent = 'Incorrect PIN. Try again.';
+        setTimeout(() => resetPin(), 800);
+      }
+    }
+
+    // ── Load Vault ────────────────────────────────
+    async function loadAndShowVault() {
+      if (!currentUser) return;
+
+      // Set nav user info
+      const email    = currentUser.email || '';
+      const initials = email.slice(0, 2).toUpperCase();
+      document.getElementById('nav-initials').textContent = initials;
+
+      showScreen('screen-vault');
+      await loadCredentials();
+    }
+
+    async function loadCredentials() {
+      if (!currentUser) return;
+      try {
+        const colRef = collection(db, 'users', currentUser.uid, 'passwords');
+        const q      = query(colRef, orderBy('createdAt', 'desc'));
+        const snap   = await getDocs(q);
+        allCredentials = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderCards(allCredentials);
+      } catch(e) {
+        showToast('Failed to load credentials');
+        console.error(e);
+      }
+    }
+
+    // ── Render Cards ──────────────────────────────
+    function renderCards(list) {
+      const grid  = document.getElementById('cards-grid');
+      const count = document.getElementById('vault-count');
+      count.textContent = list.length + ' stored credential' + (list.length !== 1 ? 's' : '');
+
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <svg class="empty-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <div class="empty-title">No credentials stored</div>
+            <div class="empty-sub">Click "Add Credential" to get started</div>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map((item, idx) => `
+        <div class="pw-card" style="animation-delay:${idx * 0.06}s;">
+          <div class="card-service">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            ${escHtml(item.service)}
+          </div>
+          <div class="card-field">
+            <div class="card-field-label">Username / Email</div>
+            <div class="card-field-value">${escHtml(item.username)}</div>
+          </div>
+          <div class="card-field">
+            <div class="card-field-label">Password</div>
+            <div class="pw-row" id="pw-row-${item.id}">
+              <span class="pw-masked" id="pw-display-${item.id}">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span>
+              <button class="btn-eye" onclick="togglePw('${item.id}', '${encodeURIComponent(item.password)}')" title="Show/Hide">
+                <svg id="eye-icon-${item.id}" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+              <button class="btn-copy" id="copy-btn-${item.id}" onclick="copyPw('${encodeURIComponent(item.password)}', '${item.id}')">Copy</button>
+            </div>
+          </div>
+          ${item.notes ? `<div class="card-field"><div class="card-field-label">Notes</div><div class="card-field-value">${escHtml(item.notes)}</div></div>` : ''}
+          <div class="card-actions">
+            <button class="btn-delete" onclick="deleteCredential('${item.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ── Toggle Password Visibility (card) ─────────
+    const pwVisible = {};
+    window.togglePw = (id, encPw) => {
+      const pw      = decodeURIComponent(encPw);
+      const display = document.getElementById('pw-display-' + id);
+      const icon    = document.getElementById('eye-icon-' + id);
+      pwVisible[id] = !pwVisible[id];
+
+      if (pwVisible[id]) {
+        display.className = 'pw-visible';
+        display.textContent = pw;
+        icon.innerHTML = `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>`;
+      } else {
+        display.className = 'pw-masked';
+        display.textContent = '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022';
+        icon.innerHTML = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+      }
+    };
+
+    // ── Copy Password ─────────────────────────────
+    window.copyPw = (encPw, id) => {
+      const pw  = decodeURIComponent(encPw);
+      const btn = document.getElementById('copy-btn-' + id);
+      navigator.clipboard.writeText(pw).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1800);
+      });
+    };
+
+    // ── Filter / Search ───────────────────────────
+    window.filterCards = () => {
+      const q    = document.getElementById('search-input').value.toLowerCase();
+      const list = allCredentials.filter(c =>
+        c.service.toLowerCase().includes(q) ||
+        c.username.toLowerCase().includes(q)
+      );
+      renderCards(list);
+    };
+
+    // ── Add Modal ─────────────────────────────────
+    window.openAddModal = () => {
+      document.getElementById('new-service').value  = '';
+      document.getElementById('new-username').value = '';
+      document.getElementById('new-password').value = '';
+      document.getElementById('new-notes').value    = '';
+      document.getElementById('add-modal').classList.add('open');
+    };
+    window.closeAddModal = () => {
+      document.getElementById('add-modal').classList.remove('open');
+    };
+    window.closeModalOnOverlay = (e) => {
+      if (e.target.id === 'add-modal') closeAddModal();
+    };
+
+    // ── Save Credential ───────────────────────────
+    window.saveCredential = async () => {
+      const service  = document.getElementById('new-service').value.trim();
+      const username = document.getElementById('new-username').value.trim();
+      const password = document.getElementById('new-password').value;
+      const notes    = document.getElementById('new-notes').value.trim();
+
+      if (!service || !username || !password) {
+        showToast('Please fill Service, Username and Password');
+        return;
+      }
+      if (!currentUser) return;
+
+      try {
+        const colRef = collection(db, 'users', currentUser.uid, 'passwords');
+        await addDoc(colRef, { service, username, password, notes, createdAt: Date.now() });
+        closeAddModal();
+        showToast('Credential saved to vault');
+        await loadCredentials();
+      } catch(e) {
+        showToast('Error saving credential');
+        console.error(e);
+      }
+    };
+
+    // ── Delete Credential ─────────────────────────
+    window.deleteCredential = async (id) => {
+      if (!confirm('Delete this credential permanently?')) return;
+      try {
+        await deleteDoc(doc(db, 'users', currentUser.uid, 'passwords', id));
+        showToast('Credential deleted');
+        await loadCredentials();
+      } catch(e) {
+        showToast('Error deleting');
+        console.error(e);
+      }
+    };
+
+    // ── Eye toggle for form inputs ─────────────────
+    window.toggleInputEye = (inputId, btn) => {
+      const input = document.getElementById(inputId);
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.innerHTML = isHidden
+        ? `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+        : `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    };
+
+    // ── Utilities ─────────────────────────────────
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function friendlyError(code) {
+      const map = {
+        'auth/user-not-found':       'No account with this email.',
+        'auth/wrong-password':       'Incorrect password.',
+        'auth/email-already-in-use': 'This email is already registered.',
+        'auth/invalid-email':        'Invalid email address.',
+        'auth/weak-password':        'Password must be at least 6 characters.',
+        'auth/popup-closed-by-user': 'Google sign-in was cancelled.',
+        'auth/network-request-failed': 'Network error. Check your connection.',
+        'auth/invalid-credential':   'Invalid email or password.',
+      };
+      return map[code] || 'Authentication error. Please try again.';
+    }
+
+    // ── Keyboard support for PIN ──────────────────
+    document.addEventListener('keydown', (e) => {
+      const pinActive = document.getElementById('screen-pin').classList.contains('active');
+      if (!pinActive) return;
+      if (e.key >= '0' && e.key <= '9') window.pinKey(e.key);
+      if (e.key === 'Backspace') window.pinBackspace();
+    });
+  </script>
+</body>
+</html>
